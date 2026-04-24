@@ -27,7 +27,8 @@ void print_usage(const char *prog_name) {
 
 int brute_force_range(const char *alphabet, int alphabet_len, int n, int pos,
                       int start, int end, char *current,
-                      const char *target_hash, const char *setting) {
+                      const char *target_hash, const char *setting,
+                      struct crypt_data *crypt_buf) {
     pthread_mutex_lock(&found_mutex);
     int already_found = found;
     pthread_mutex_unlock(&found_mutex);
@@ -39,7 +40,7 @@ int brute_force_range(const char *alphabet, int alphabet_len, int n, int pos,
     if (pos == n) {
         current[n] = '\0';
 
-        char *result = crypt(current, setting);
+        char *result = crypt_r(current, setting, crypt_buf);
         if (result != NULL && strcmp(result, target_hash) == 0) {
             pthread_mutex_lock(&found_mutex);
             if (!found) {
@@ -73,7 +74,8 @@ int brute_force_range(const char *alphabet, int alphabet_len, int n, int pos,
         current[pos] = alphabet[i];
 
         if (brute_force_range(alphabet, alphabet_len, n, pos + 1,
-                              start, end, current, target_hash, setting)) {
+                              start, end, current, target_hash, setting,
+                              crypt_buf)) {
             pthread_mutex_lock(&found_mutex);
             int success = found;
             pthread_mutex_unlock(&found_mutex);
@@ -95,9 +97,12 @@ void *thread_func(void *arg) {
         pthread_exit(NULL);
     }
 
+    struct crypt_data crypt_buf;
+    crypt_buf.initialized = 0;
+
     brute_force_range(data->alphabet, data->alphabet_len, data->n, 0,
                       data->start, data->end, current,
-                      data->target_hash, data->setting);
+                      data->target_hash, data->setting, &crypt_buf);
 
     free(current);
     pthread_exit(NULL);
